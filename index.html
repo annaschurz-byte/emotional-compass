@@ -1,0 +1,215 @@
+ 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Emotional Compass</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  font-family: -apple-system, sans-serif;
+  background: #f5f1fa;
+  color: #342b45;
+  margin: 0;
+  padding: 22px;
+}
+main { max-width: 500px; margin: auto; }
+h1 { font-size: 28px; }
+h2 { font-size: 20px; }
+.card {
+  background: white;
+  padding: 20px;
+  margin: 16px 0;
+  border-radius: 20px;
+  box-shadow: 0 3px 12px #0000000a;
+}
+button {
+  background: #8873b3;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 15px;
+  width: 100%;
+  font-size: 16px;
+  margin-top: 12px;
+}
+input, select, textarea {
+  width: 100%;
+  font-size: 16px;
+  margin: 10px 0;
+  accent-color: #8873b3;
+}
+select, textarea {
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+}
+small { color: #746b80; }
+</style>
+</head>
+<body>
+<main>
+<small>DEIN PERSÖNLICHER BEGLEITER</small>
+<h1>🪻 Emotional Compass</h1>
+<p>Wie geht es dir heute?</p>
+
+<section class="card">
+<h2>Neuer Check-in</h2>
+
+<label>Anspannung:
+<strong id="stressValue">3</strong>/10</label>
+<input id="stress" type="range"
+min="0" max="10" value="3"
+oninput="stressValue.textContent=this.value">
+
+<label>Energie:
+<strong id="energyValue">6</strong>/10</label>
+<input id="energy" type="range"
+min="0" max="10" value="6"
+oninput="energyValue.textContent=this.value">
+
+<label>Stimmung</label>
+<select id="mood">
+<option>Zufrieden</option>
+<option>Entspannt</option>
+<option>Traurig</option>
+<option>Gereizt</option>
+<option>Wütend</option>
+<option>Ängstlich</option>
+<option>Überfordert</option>
+<option>Innerlich leer</option>
+<option>Wechselhaft</option>
+</select>
+
+<label>Was brauchst du gerade?</label>
+<textarea id="needs"
+placeholder="Meine Bedürfnisse..."></textarea>
+
+<button onclick="saveCheckin()">
+Check-in speichern
+</button>
+</section>
+
+<section class="card">
+<h2>Meine Auswertung</h2>
+<div id="result">Noch kein Check-in.</div>
+</section>
+
+<section class="card">
+<h2>Mein Verlauf</h2>
+<div id="history"></div>
+</section>
+
+<section class="card">
+<h2>🕊 Krisenplan</h2>
+<p>1. Kälteskill anwenden.</p>
+<p>2. Vertrauensperson kontaktieren.</p>
+<p>3. Bewusste Pause einlegen.</p>
+<p>4. Nach 15 Minuten erneut einchecken.</p>
+<p>Bei akuter Gefährdung sofort Hilfe holen.</p>
+<p>Rettung: <a href="tel:144">144</a></p>
+<p>TelefonSeelsorge: <a href="tel:142">142</a></p>
+</section>
+
+<small>Diese App ersetzt keine medizinische
+oder therapeutische Betreuung und bietet
+keine automatische Notfallüberwachung.</small>
+</main>
+
+<script>
+const key = "compass-checkins-v1";
+let entries = [];
+
+try {
+  entries = JSON.parse(
+    localStorage.getItem(key) || "[]"
+  );
+} catch(e) {
+  alert("Gespeicherte Daten konnten nicht gelesen werden.");
+}
+
+function zone(n) {
+  if(n <= 3) return "🟢 Grün";
+  if(n <= 5) return "🟡 Gelb";
+  if(n === 6) return "🟠 Orange";
+  return "🔴 Rot";
+}
+
+function saveCheckin() {
+  const s = Number(document.getElementById("stress").value);
+  const e = Number(document.getElementById("energy").value);
+  const m = document.getElementById("mood").value;
+  const previous = entries[0];
+  const warnings = [];
+
+  if(previous && s - previous.stress >= 2)
+    warnings.push("Deine Anspannung ist gestiegen.");
+
+  if(e <= 3)
+    warnings.push("Deine Energie ist niedrig.");
+
+  if(previous && s >= 4 && s <= 5 &&
+     previous.stress >= 4 && previous.stress <= 5)
+    warnings.push("Zwei gelbe Check-ins hintereinander.");
+
+  if(!["Zufrieden","Entspannt"].includes(m))
+    warnings.push("Was hat deine Stimmung ausgelöst?");
+
+  if(s >= 7)
+    warnings.push("Nutze deinen Krisenplan und hole Unterstützung.");
+  else if(s === 6)
+    warnings.push("Nutze aktiv einen Skill.");
+  else if(s >= 4)
+    warnings.push("Überprüfe deine Bedürfnisse und steuere gegen.");
+  else
+    warnings.push("Achte weiterhin auf deine Bedürfnisse.");
+
+  const entry = {
+    date: new Date().toISOString(),
+    stress: s,
+    energy: e,
+    mood: m,
+    needs: document.getElementById("needs").value
+  };
+
+  const updated = [entry, ...entries];
+
+  try {
+    localStorage.setItem(key, JSON.stringify(updated));
+    entries = updated;
+  } catch(error) {
+    alert("Check-in konnte nicht gespeichert werden.");
+    return;
+  }
+
+  document.getElementById("result").textContent =
+    zone(s) + " – " + warnings.join(" ");
+
+  renderHistory();
+}
+
+function renderHistory() {
+  const container = document.getElementById("history");
+  container.replaceChildren();
+
+  entries.forEach(entry => {
+    const p = document.createElement("p");
+    p.textContent =
+      new Date(entry.date).toLocaleString("de-AT") +
+      " | " + zone(entry.stress) +
+      " | Anspannung: " + entry.stress +
+      " | Energie: " + entry.energy +
+      " | " + entry.mood;
+    container.appendChild(p);
+  });
+
+  if(!entries.length)
+    container.textContent = "Noch keine Einträge.";
+}
+
+renderHistory();
+</script>
+</body>
+</html>
