@@ -619,6 +619,7 @@ document.addEventListener("visibilitychange",updateTimer);
 document.querySelector("main > small").textContent =
   "DEIN PERSÖNLICHER BEGLEITER · 2.1";
 
+
 function restoreResult21() {
   const result = $("result");
 
@@ -635,11 +636,12 @@ function restoreResult21() {
       last.safety === "Unsicher") {
     messages.push(
       "⚠️ Sicherheit hat Vorrang. " +
-      "Bitte hole jetzt persönliche Hilfe. " +
+      "Bitte kontaktiere jetzt eine Vertrauensperson " +
+      "oder professionelle Hilfe. " +
       "Bei unmittelbarer Gefahr: 144 oder 112. " +
       "Warte nicht auf den Timer."
     );
-  } else if (!last.safety) {
+  } else if (last.safety !== "Nein") {
     messages.push(
       "Sicherheitsfrage nicht dokumentiert."
     );
@@ -651,16 +653,38 @@ function restoreResult21() {
 
   if (previous &&
       last.stress - previous.stress >= 2) {
-    messages.push("Deine Anspannung ist gestiegen.");
+    messages.push(
+      "Deine Anspannung ist gestiegen."
+    );
   }
 
   if (last.energy <= 3) {
-    messages.push("Deine Energie ist niedrig.");
+    messages.push(
+      "Deine Energie ist niedrig."
+    );
+  }
+
+  if (previous &&
+      last.stress >= 4 &&
+      last.stress <= 5 &&
+      previous.stress >= 4 &&
+      previous.stress <= 5) {
+    messages.push(
+      "Zwei gelbe Check-ins hintereinander."
+    );
   }
 
   if (last.signals?.length) {
     messages.push(
-      "Achte auf deine persönlichen Warnsignale."
+      "Achte auf deine persönlichen Warnsignale " +
+      "und hole bei Bedarf Unterstützung."
+    );
+  }
+
+  if (!["Zufrieden", "Entspannt", "Glücklich"]
+      .includes(last.mood)) {
+    messages.push(
+      "Achte auf deine emotionalen Auslöser."
     );
   }
 
@@ -669,9 +693,17 @@ function restoreResult21() {
       "Nutze deinen Krisenplan und hole Unterstützung."
     );
   } else if (last.stress === 6) {
-    messages.push("Nutze aktiv einen Skill.");
-  } else {
-    messages.push("Achte auf deine Bedürfnisse.");
+    messages.push(
+      "Nutze aktiv einen Skill."
+    );
+  } else if (last.stress >= 4) {
+    messages.push(
+      "Überprüfe deine Bedürfnisse."
+    );
+  } else if (last.safety === "Nein") {
+    messages.push(
+      "Achte weiterhin auf deine Bedürfnisse."
+    );
   }
 
   result.textContent =
