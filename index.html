@@ -613,6 +613,324 @@ renderCrisis();
 
 setInterval(updateTimer,1000);
 document.addEventListener("visibilitychange",updateTimer);
+
+// Emotional Compass 2.1 – Erweiterung
+
+document.querySelector("main > small").textContent =
+  "DEIN PERSÖNLICHER BEGLEITER · 2.1";
+
+function restoreResult21() {
+  const result = $("result");
+
+  if (!entries.length) {
+    result.textContent = "Noch kein Check-in.";
+    return;
+  }
+
+  const last = entries[0];
+  const previous = entries[1];
+  const messages = [];
+
+  if (last.safety === "Ja" ||
+      last.safety === "Unsicher") {
+    messages.push(
+      "⚠️ Sicherheit hat Vorrang. " +
+      "Bitte hole jetzt persönliche Hilfe. " +
+      "Bei unmittelbarer Gefahr: 144 oder 112. " +
+      "Warte nicht auf den Timer."
+    );
+  } else if (!last.safety) {
+    messages.push(
+      "Sicherheitsfrage nicht dokumentiert."
+    );
+  }
+
+  messages.push(
+    "Anspannungsbereich: " + zone(last.stress)
+  );
+
+  if (previous &&
+      last.stress - previous.stress >= 2) {
+    messages.push("Deine Anspannung ist gestiegen.");
+  }
+
+  if (last.energy <= 3) {
+    messages.push("Deine Energie ist niedrig.");
+  }
+
+  if (last.signals?.length) {
+    messages.push(
+      "Achte auf deine persönlichen Warnsignale."
+    );
+  }
+
+  if (last.stress >= 7) {
+    messages.push(
+      "Nutze deinen Krisenplan und hole Unterstützung."
+    );
+  } else if (last.stress === 6) {
+    messages.push("Nutze aktiv einen Skill.");
+  } else {
+    messages.push("Achte auf deine Bedürfnisse.");
+  }
+
+  result.textContent =
+    "Letzter Check-in: " +
+    new Date(last.date).toLocaleString("de-AT") +
+    "\n\n" + messages.join("\n\n");
+
+  result.style.whiteSpace = "pre-line";
+}
+
+const originalSave21 = saveCheckin;
+
+saveCheckin = function() {
+  const before = entries[0];
+  const wasControl = control;
+
+  originalSave21();
+
+  if (entries[0] === before) return;
+
+  if (wasControl && crisis) {
+    const next = {...crisis, deadline:null};
+
+    if (store(crisisKey, next)) {
+      crisis = next;
+      updateTimer();
+    }
+  }
+
+  restoreResult21();
+};
+
+restoreResult21();
+
+// Emotional Compass 2.1 – Datensicherung
+
+exportData = function() {
+  if (storageError) {
+    alert("Speicherfehler. Export nicht möglich.");
+    return;
+  }
+
+  const backup = {
+    app: "Emotional Compass",
+    version: "2.1",
+    exportedAt: new Date().toISOString(),
+    entries: entries,
+    settings: settings
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(backup, null, 2)],
+    {type: "application/json"}
+  );
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+
+  a.href = url;
+  a.download =
+    "emotional-compass-backup-" +
+    new Date().toISOString().slice(0, 10) +
+    ".json";
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+
+const exportButton21 = document.querySelector(
+  'button[onclick="exportData()"]'
+);
+
+exportButton21.textContent =
+  "Vollständige Datensicherung exportieren";
+
+
+// Emotional Compass 2.1 – Datenimport
+
+const importInput21 = document.createElement("input");
+importInput21.type = "file";
+importInput21.accept = ".json,application/json";
+importInput21.hidden = true;
+
+const importButton21 = document.createElement("button");
+importButton21.className = "secondary";
+importButton21.textContent = "Datensicherung importieren";
+importButton21.onclick = () => importInput21.click();
+
+exportButton21.after(importButton21, importInput21);
+
+function validEntry21(entry) {
+  return entry &&
+    typeof entry.date === "string" &&
+    Number.isFinite(Date.parse(entry.date)) &&
+    Number.isInteger(entry.stress) &&
+    entry.stress >= 0 && entry.stress <= 10 &&
+    Number.isInteger(entry.energy) &&
+    entry.energy >= 0 && entry.energy <= 10 &&
+    typeof entry.mood === "string" &&
+    ["signals", "skills"].every(k =>
+      entry[k] == null ||
+      (Array.isArray(entry[k]) &&
+       entry[k].every(x => typeof x === "string"))
+    ) &&
+    [undefined, null, "", "Nein", "Ja", "Unsicher"]
+      .includes(entry.safety);
+}
+
+function validSettings21(data) {
+  return data &&
+    ["physical", "emotional", "mental"].every(k =>
+      Array.isArray(data[k]) &&
+      data[k].every(x => typeof x === "string")
+    ) &&
+    Array.isArray(data.contacts) &&
+    data.contacts.every(c =>
+      c &&
+      typeof c.name === "string" &&
+      typeof c.phone === "string" &&
+      /^\+?\d{3,20}$/.test(c.phone)
+    );
+}
+
+importInput21.onchange = async function() {
+  const file = this.files[0];
+  this.value = "";
+
+  if (!file) return;
+
+  if (storageError || crisis) {
+    alert("Import bei Speicherfehler oder aktivem Krisenmodus nicht möglich.");
+    return;
+  }
+
+  try {
+    const data = JSON.parse(await file.text());
+    const legacy = Array.isArray(data);
+
+    if (!legacy &&
+        (!data || data.app !== "Emotional Compass")) {
+      throw new Error("Unbekanntes Dateiformat.");
+    }
+
+    const imported = legacy ? data : data.entries;
+
+    if (!Array.isArray(imported) ||
+        !imported.every(validEntry21)) {
+      throw new Error("Ungültige Check-ins.");
+    }
+
+    if (!legacy && !validSettings21(data.settings)) {
+      throw new Error("Ungültige Einstellungen.");
+    }
+
+    const merged = [...entries];
+
+    imported.forEach(entry => {
+      if (!merged.some(e => e.date === entry.date)) {
+        merged.push(entry);
+      }
+    });
+
+    merged.sort((a,b) =>
+      Date.parse(b.date) - Date.parse(a.date)
+    );
+
+    if (!confirm(
+      imported.length + " Check-ins importieren? " +
+      "Bestehende Check-ins bleiben erhalten."
+    )) return;
+
+    if (crisis) return;
+
+    const replaceSettings = !legacy && confirm(
+      "Auch Warnsignale und Notfallkontakte " +
+      "durch die gesicherten Einstellungen ersetzen?"
+    );
+
+    if (!store(key, merged)) return;
+    entries = merged;
+
+    let message = "Check-ins erfolgreich importiert.";
+
+    if (replaceSettings) {
+      if (store(settingsKey, data.settings)) {
+        settings = data.settings;
+
+        ["physical","emotional","mental"].forEach(k => {
+          $(k).value = settings[k].join("\n");
+        });
+
+        renderWarnings();
+        renderContacts();
+        message += " Einstellungen wiederhergestellt.";
+      } else {
+        message += " Einstellungen konnten nicht gespeichert werden.";
+      }
+    }
+
+    renderHistory();
+    restoreResult21();
+    alert(message);
+
+  } catch(error) {
+    alert("Import fehlgeschlagen: " + error.message);
+  }
+};
+
+// Emotional Compass 2.1 – Verlauf verwalten
+
+const originalHistory21 = renderHistory;
+
+renderHistory = function() {
+  originalHistory21();
+
+  const rows = $("history").querySelectorAll(".entry");
+
+  rows.forEach((row, index) => {
+    const entry = entries[index];
+
+    const button = document.createElement("button");
+    button.className = "secondary";
+    button.textContent = "Eintrag löschen";
+    button.style.fontSize = "14px";
+    button.style.padding = "10px";
+
+    button.onclick = () => {
+      if (crisis) {
+        alert(
+          "Während eines aktiven Krisenmodus " +
+          "können keine Einträge gelöscht werden."
+        );
+        return;
+      }
+
+      if (!confirm(
+        "Möchtest du diesen Check-in wirklich löschen?\n\n" +
+        new Date(entry.date).toLocaleString("de-AT") +
+        "\n\nDiese Aktion kann nicht rückgängig gemacht werden."
+      )) return;
+
+      const updated = entries.filter(e => e !== entry);
+
+      if (store(key, updated)) {
+        entries = updated;
+        renderHistory();
+        restoreResult21();
+      }
+    };
+
+    row.appendChild(button);
+  });
+};
+
+renderHistory();
+
 </script>
 </body>
 </html>
