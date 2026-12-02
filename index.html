@@ -2,11 +2,11 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-<link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <title>Emotional Compass</title>
 <style>
 * { box-sizing: border-box; }
@@ -20,6 +20,7 @@ body {
 main { max-width: 500px; margin: auto; }
 h1 { font-size: 28px; }
 h2 { font-size: 20px; }
+h3 { font-size: 17px; }
 .card {
   background: white;
   padding: 20px;
@@ -43,39 +44,61 @@ input, select, textarea {
   margin: 10px 0;
   accent-color: #8873b3;
 }
-select, textarea {
+select, textarea, input[type=text], input[type=tel] {
   padding: 12px;
   border: 1px solid #ddd;
   border-radius: 10px;
 }
+input[type=checkbox] {
+  width: auto;
+  margin-right: 10px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
 small { color: #746b80; }
+a { color: #654e99; }
+.crisis {
+  border: 2px solid #c18b88;
+}
+.secondary {
+  background: #eee8f5;
+  color: #342b45;
+}
+.entry {
+  border-bottom: 1px solid #eee;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-<small>DEIN PERSÖNLICHER BEGLEITER</small>
+<small>DEIN PERSÖNLICHER BEGLEITER · 2.0</small>
 <h1>🪻 Emotional Compass</h1>
 <p>Wie geht es dir heute?</p>
 
 <section class="card">
-<h2>Neuer Check-in</h2>
+<h2 id="checkinTitle">Neuer Check-in</h2>
 
-<label>Anspannung:
+<label for="stress">Anspannung:
 <strong id="stressValue">3</strong>/10</label>
-<input id="stress" type="range"
-min="0" max="10" value="3"
-oninput="stressValue.textContent=this.value">
+<input id="stress" type="range" min="0" max="10" value="3"
+oninput="document.getElementById('stressValue').textContent=this.value">
 
-<label>Energie:
+<label for="energy">Energie:
 <strong id="energyValue">6</strong>/10</label>
-<input id="energy" type="range"
-min="0" max="10" value="6"
-oninput="energyValue.textContent=this.value">
+<input id="energy" type="range" min="0" max="10" value="6"
+oninput="document.getElementById('energyValue').textContent=this.value">
 
-<label>Stimmung</label>
+<label for="mood">Stimmung</label>
 <select id="mood">
 <option>Zufrieden</option>
 <option>Entspannt</option>
+<option>Glücklich</option>
 <option>Traurig</option>
 <option>Gereizt</option>
 <option>Wütend</option>
@@ -83,52 +106,166 @@ oninput="energyValue.textContent=this.value">
 <option>Überfordert</option>
 <option>Innerlich leer</option>
 <option>Wechselhaft</option>
+<option>Müde</option>
 </select>
 
-<label>Was brauchst du gerade?</label>
-<textarea id="needs"
-placeholder="Meine Bedürfnisse..."></textarea>
+<h3>Meine Warnsignale</h3>
+<div id="warningOptions"></div>
 
-<button onclick="saveCheckin()">
-Check-in speichern
-</button>
+<label for="trigger">Was hat deine Stimmung ausgelöst?</label>
+<textarea id="trigger" placeholder="Emotionale Auslöser..."></textarea>
+
+<label for="needs">Was brauchst du gerade?</label>
+<textarea id="needs" placeholder="Meine Bedürfnisse..."></textarea>
+
+<div id="effectBox" hidden>
+<label for="effect">Wirkung der Maßnahmen</label>
+<select id="effect">
+<option>Unklar</option>
+<option>Deutlich besser</option>
+<option>Etwas besser</option>
+<option>Unverändert</option>
+<option>Schlechter</option>
+</select>
+</div>
+
+<label for="safety">Hast du gerade Gedanken, dir etwas anzutun, oder fühlst du dich nicht sicher?</label>
+<select id="safety" onchange="showSafety()">
+<option value="">Bitte auswählen</option>
+<option value="Nein">Nein</option>
+<option value="Unsicher">Unsicher</option>
+<option value="Ja">Ja</option>
+</select>
+
+<div id="safetyHelp" hidden>
+<p>Bitte kontaktiere jetzt eine Vertrauensperson oder professionelle Hilfe. Bei unmittelbarer Gefahr rufe 144 oder 112. Warte nicht auf den Kontroll-Check-in.</p>
+<a href="tel:144">Rettung anrufen: 144</a>
+</div>
+
+<button onclick="saveCheckin()">Check-in speichern</button>
 </section>
 
 <section class="card">
 <h2>Meine Auswertung</h2>
-<div id="result">Noch kein Check-in.</div>
+<div id="result" aria-live="polite">Noch kein Check-in.</div>
+</section>
+
+<section class="card crisis">
+<h2>🕊 Krisenplan</h2>
+<button onclick="startCrisis()">Krisenmodus starten</button>
+
+<div id="crisisSteps" hidden>
+<p>Meine Stabilisierungsmaßnahmen:</p>
+
+<label class="option">
+<input type="checkbox" id="skill1" onchange="saveProgress()">
+Kälteskill anwenden
+</label>
+
+<label class="option">
+<input type="checkbox" id="skill2" onchange="saveProgress()">
+Mit einer Vertrauensperson sprechen
+</label>
+
+<label class="option">
+<input type="checkbox" id="skill3" onchange="saveProgress()">
+Bewusste Pause einlegen
+</label>
+
+<small>Kühle dich sanft mit kaltem Wasser. Bei Schwindel oder Unwohlsein abbrechen.</small>
+
+<button onclick="startTimer()">15 Minuten bis zum Kontroll-Check-in</button>
+<p id="timer" aria-live="polite"></p>
+
+<button class="secondary" onclick="controlCheckin()">Jetzt Kontroll-Check-in durchführen</button>
+<button class="secondary" onclick="endCrisis()">Krisenmodus beenden</button>
+</div>
+
+<h3>Meine Vertrauenspersonen</h3>
+<div id="contactList"></div>
+
+<p>Bei akuter Gefährdung sofort Hilfe holen.</p>
+<p>Rettung: <a href="tel:144">144</a></p>
+<p>Euro-Notruf: <a href="tel:112">112</a></p>
+<p>TelefonSeelsorge: <a href="tel:142">142</a></p>
 </section>
 
 <section class="card">
 <h2>Mein Verlauf</h2>
 <div id="history"></div>
+<button class="secondary" onclick="exportData()">Check-ins exportieren</button>
 </section>
 
 <section class="card">
-<h2>🕊 Krisenplan</h2>
-<p>1. Kälteskill anwenden.</p>
-<p>2. Vertrauensperson kontaktieren.</p>
-<p>3. Bewusste Pause einlegen.</p>
-<p>4. Nach 15 Minuten erneut einchecken.</p>
-<p>Bei akuter Gefährdung sofort Hilfe holen.</p>
-<p>Rettung: <a href="tel:144">144</a></p>
-<p>TelefonSeelsorge: <a href="tel:142">142</a></p>
+<h2>⚙️ Persönliche Einstellungen</h2>
+<small>Ein Warnsignal pro Zeile eintragen.</small>
+
+<h3>Körperliche Warnsignale</h3>
+<textarea id="physical"></textarea>
+
+<h3>Emotionale Warnsignale</h3>
+<textarea id="emotional"></textarea>
+
+<h3>Gedankliche Warnsignale</h3>
+<textarea id="mental"></textarea>
+
+<h3>Notfallkontakte hinzufügen</h3>
+<input id="contactName" type="text" placeholder="Name">
+<input id="contactPhone" type="tel" placeholder="Telefonnummer">
+<button onclick="addContact()">Kontakt hinzufügen</button>
+
+<div id="contactSettings"></div>
+<button onclick="saveSettings()">Warnsignale speichern</button>
 </section>
 
-<small>Diese App ersetzt keine medizinische
-oder therapeutische Betreuung und bietet
-keine automatische Notfallüberwachung.</small>
+<small>Diese App ersetzt keine medizinische oder therapeutische Betreuung. Sie bietet keine automatische Notfallüberwachung. Lokale Daten können durch Löschen der App oder Websitedaten verloren gehen.</small>
 </main>
 
 <script>
+const $ = id => document.getElementById(id);
 const key = "compass-checkins-v1";
-let entries = [];
+const settingsKey = "compass-settings-v2";
+const crisisKey = "compass-crisis-v2";
 
-try {
-  entries = JSON.parse(
-    localStorage.getItem(key) || "[]"
-  );
-} catch(e) {
+let storageError = false;
+let entries = [];
+let settings = {physical:[], emotional:[], mental:[], contacts:[]};
+let crisis = null;
+let control = false;
+
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
+  } catch(error) {
+    storageError = true;
+    return fallback;
+  }
+}
+
+function store(key, value) {
+  if(storageError) {
+    alert("Speicherfehler. Bestehende Daten werden nicht überschrieben.");
+    return false;
+  }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch(error) {
+    alert("Speichern fehlgeschlagen.");
+    return false;
+  }
+}
+
+entries = read(key, []);
+settings = read(settingsKey, settings);
+crisis = read(crisisKey, null);
+
+if(!Array.isArray(entries)) {
+  storageError = true;
+  entries = [];
+}
+
+if(storageError) {
   alert("Gespeicherte Daten konnten nicht gelesen werden.");
 }
 
@@ -139,12 +276,27 @@ function zone(n) {
   return "🔴 Rot";
 }
 
+function showSafety() {
+  $("safetyHelp").hidden = !["Ja","Unsicher"].includes($("safety").value);
+}
+
 function saveCheckin() {
-  const s = Number(document.getElementById("stress").value);
-  const e = Number(document.getElementById("energy").value);
-  const m = document.getElementById("mood").value;
-  const previous = entries[0];
+  const s = Number($("stress").value);
+  const e = Number($("energy").value);
+  const m = $("mood").value;
+  const safety = $("safety").value;
+
+  if(!safety) {
+    alert("Bitte beantworte die Sicherheitsfrage.");
+    return;
+  }
+
+  const signals = Array.from(
+    document.querySelectorAll("#warningOptions input:checked")
+  ).map(el => el.value);
+
   const warnings = [];
+  const previous = entries[0];
 
   if(previous && s - previous.stress >= 2)
     warnings.push("Deine Anspannung ist gestiegen.");
@@ -156,54 +308,94 @@ function saveCheckin() {
      previous.stress >= 4 && previous.stress <= 5)
     warnings.push("Zwei gelbe Check-ins hintereinander.");
 
-  if(!["Zufrieden","Entspannt"].includes(m))
-    warnings.push("Was hat deine Stimmung ausgelöst?");
+  if(signals.length)
+    warnings.push("Du bemerkst persönliche Warnsignale. Nimm sie ernst und hole bei Bedarf Unterstützung.");
+
+  if(!["Zufrieden","Entspannt","Glücklich"].includes(m))
+    warnings.push("Achte auf deine emotionalen Auslöser.");
 
   if(s >= 7)
     warnings.push("Nutze deinen Krisenplan und hole Unterstützung.");
   else if(s === 6)
     warnings.push("Nutze aktiv einen Skill.");
   else if(s >= 4)
-    warnings.push("Überprüfe deine Bedürfnisse und steuere gegen.");
+    warnings.push("Überprüfe deine Bedürfnisse.");
   else
     warnings.push("Achte weiterhin auf deine Bedürfnisse.");
+
+  if(safety !== "Nein")
+    warnings.unshift("Bitte hole jetzt persönliche Hilfe. Bei unmittelbarer Gefahr: 144 oder 112.");
 
   const entry = {
     date: new Date().toISOString(),
     stress: s,
     energy: e,
     mood: m,
-    needs: document.getElementById("needs").value
+    needs: $("needs").value,
+    trigger: $("trigger").value,
+    signals: signals,
+    safety: safety,
+    type: control ? "Kontroll-Check-in" : "Check-in",
+    effect: control ? $("effect").value : null,
+    crisisId: crisis ? crisis.id : null,
+    skills: crisis ? selectedSkills() : []
   };
 
   const updated = [entry, ...entries];
 
-  try {
-    localStorage.setItem(key, JSON.stringify(updated));
-    entries = updated;
-  } catch(error) {
-    alert("Check-in konnte nicht gespeichert werden.");
-    return;
-  }
+  if(!store(key, updated)) return;
 
-  document.getElementById("result").textContent =
+  entries = updated;
+
+  $("result").textContent =
     zone(s) + " – " + warnings.join(" ");
 
   renderHistory();
+
+  if(s >= 7 || safety !== "Nein") {
+    startCrisis();
+  }
+
+  control = false;
+  $("checkinTitle").textContent = "Neuer Check-in";
+  $("effectBox").hidden = true;
+  $("safety").value = "";
+  showSafety();
+
+  $("result").scrollIntoView({behavior:"smooth"});
 }
 
 function renderHistory() {
-  const container = document.getElementById("history");
+  const container = $("history");
   container.replaceChildren();
 
   entries.forEach(entry => {
-    const p = document.createElement("p");
-    p.textContent =
-      new Date(entry.date).toLocaleString("de-AT") +
-      " | " + zone(entry.stress) +
-      " | Anspannung: " + entry.stress +
-      " | Energie: " + entry.energy +
-      " | " + entry.mood;
+    const p = document.createElement("div");
+    p.className = "entry";
+
+    const parts = [
+      new Date(entry.date).toLocaleString("de-AT"),
+      entry.type || "Check-in",
+      zone(entry.stress),
+      "Anspannung: " + entry.stress,
+      "Energie: " + entry.energy,
+      entry.mood
+    ];
+
+    if(entry.signals && entry.signals.length)
+      parts.push("Warnsignale: " + entry.signals.join(", "));
+    if(entry.trigger)
+      parts.push("Auslöser: " + entry.trigger);
+    if(entry.needs)
+      parts.push("Bedürfnisse: " + entry.needs);
+    if(entry.effect)
+      parts.push("Wirkung: " + entry.effect);
+    if(entry.skills && entry.skills.length)
+      parts.push("Maßnahmen: " + entry.skills.join(", "));
+    if(entry.safety)
+      parts.push("Sicherheitsfrage: " + entry.safety);
+
+    p.textContent = parts.join(" | ");
     container.appendChild(p);
   });
 
@@ -211,7 +403,216 @@ function renderHistory() {
     container.textContent = "Noch keine Einträge.";
 }
 
+function renderWarnings() {
+  const container = $("warningOptions");
+  container.replaceChildren();
+
+  const groups = [
+    ["Körperlich", settings.physical],
+    ["Emotional", settings.emotional],
+    ["Gedanklich", settings.mental]
+  ];
+
+  groups.forEach(([title, items]) => {
+    const h = document.createElement("h3");
+    h.textContent = title;
+    container.appendChild(h);
+
+    if(!items.length) {
+      const p = document.createElement("small");
+      p.textContent = "Noch keine Warnsignale hinterlegt.";
+      container.appendChild(p);
+    }
+
+    items.forEach(item => {
+      const label = document.createElement("label");
+      label.className = "option";
+
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = title + ": " + item;
+
+      label.append(input, document.createTextNode(item));
+      container.appendChild(label);
+    });
+  });
+}
+
+function saveSettings() {
+  const next = {...settings};
+
+  ["physical","emotional","mental"].forEach(name => {
+    next[name] = $(name).value.split("\n")
+      .map(x => x.trim()).filter(Boolean);
+  });
+
+  if(store(settingsKey, next)) {
+    settings = next;
+    renderWarnings();
+    alert("Warnsignale gespeichert.");
+  }
+}
+
+function addContact() {
+  const name = $("contactName").value.trim();
+  const phone = $("contactPhone").value.trim().replace(/[\s()-]/g,"");
+
+  if(!name || !/^\+?\d{3,20}$/.test(phone)) {
+    alert("Bitte einen Namen und eine gültige Telefonnummer eingeben.");
+    return;
+  }
+
+  const next = {
+    ...settings,
+    contacts: [...settings.contacts, {name,phone}]
+  };
+
+  if(store(settingsKey,next)) {
+    settings = next;
+    $("contactName").value = "";
+    $("contactPhone").value = "";
+    renderContacts();
+  }
+}
+
+function renderContacts() {
+  $("contactList").replaceChildren();
+  $("contactSettings").replaceChildren();
+
+  settings.contacts.forEach((contact,index) => {
+    const p = document.createElement("p");
+    const a = document.createElement("a");
+    a.href = "tel:" + contact.phone;
+    a.textContent = contact.name + " – " + contact.phone;
+    p.appendChild(a);
+    $("contactList").appendChild(p);
+
+    const button = document.createElement("button");
+    button.className = "secondary";
+    button.textContent = contact.name + " entfernen";
+    button.onclick = () => {
+      if(!confirm("Kontakt entfernen?")) return;
+      const next = {
+        ...settings,
+        contacts: settings.contacts.filter((_,i) => i !== index)
+      };
+      if(store(settingsKey,next)) {
+        settings = next;
+        renderContacts();
+      }
+    };
+    $("contactSettings").appendChild(button);
+  });
+}
+
+function selectedSkills() {
+  return [
+    ["skill1","Kälteskill"],
+    ["skill2","Vertrauensperson"],
+    ["skill3","Pause"]
+  ].filter(([id]) => $(id).checked).map(([,name]) => name);
+}
+
+function startCrisis() {
+  if(!crisis) {
+    const next = {
+      id: new Date().toISOString(),
+      skills: [],
+      deadline: null
+    };
+    if(!store(crisisKey,next)) return;
+    crisis = next;
+  }
+  renderCrisis();
+}
+
+function saveProgress() {
+  if(!crisis) return;
+  const next = {...crisis, skills:selectedSkills()};
+  if(store(crisisKey,next)) crisis = next;
+}
+
+function startTimer() {
+  if(!crisis) return;
+  const next = {
+    ...crisis,
+    skills:selectedSkills(),
+    deadline:Date.now()+15*60*1000
+  };
+  if(store(crisisKey,next)) crisis = next;
+  updateTimer();
+}
+
+function updateTimer() {
+  if(!crisis || !crisis.deadline) {
+    $("timer").textContent = "";
+    return;
+  }
+
+  const seconds = Math.max(0,
+    Math.ceil((crisis.deadline-Date.now())/1000));
+
+  $("timer").textContent = seconds === 0
+    ? "Zeit für deinen Kontroll-Check-in."
+    : Math.floor(seconds/60) + ":" +
+      String(seconds%60).padStart(2,"0") +
+      " Minuten verbleiben.";
+}
+
+function controlCheckin() {
+  control = true;
+  $("checkinTitle").textContent = "Kontroll-Check-in";
+  $("effectBox").hidden = false;
+  $("effect").value = "Unklar";
+  $("safety").value = "";
+  showSafety();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function endCrisis() {
+  if(!confirm("Krisenmodus beenden?")) return;
+  if(store(crisisKey,null)) {
+    crisis = null;
+    renderCrisis();
+  }
+}
+
+function renderCrisis() {
+  $("crisisSteps").hidden = !crisis;
+  ["skill1","skill2","skill3"].forEach((id,i) => {
+    $(id).checked = !!crisis?.skills.includes(
+      ["Kälteskill","Vertrauensperson","Pause"][i]
+    );
+  });
+  updateTimer();
+}
+
+function exportData() {
+  const blob = new Blob(
+    [JSON.stringify(entries,null,2)],
+    {type:"application/json"}
+  );
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "emotional-compass-backup.json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url),60000);
+}
+
+["physical","emotional","mental"].forEach(name => {
+  $(name).value = settings[name].join("\n");
+});
+
+renderWarnings();
+renderContacts();
 renderHistory();
+renderCrisis();
+
+setInterval(updateTimer,1000);
+document.addEventListener("visibilitychange",updateTimer);
 </script>
 </body>
 </html>
